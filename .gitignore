@@ -78,6 +78,16 @@ web_modules/
 .env.test.local
 .env.production.local
 .env.local
+.env.*
+!.env.example
+
+# Build output and local secrets
+build/
+*.pem
+*.key
+
+# Movie storage is project data and must remain available to Git.
+!/server/data/movies.json
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
