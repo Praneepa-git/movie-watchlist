@@ -308,6 +308,490 @@
         }
       },
       "response": []
+    },
+    {
+      "name": "Search, Filtering and Sorting (read-only)",
+      "description": "Non-destructive GET checks. Empty valid results are allowed; no movie records are changed.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const invalid = pm.info.requestName.startsWith('Invalid');",
+              "pm.test('Expected HTTP status', function () { pm.response.to.have.status(invalid ? 400 : 200); });",
+              "const data = pm.response.json();",
+              "if (invalid) {",
+              "  pm.test('Existing JSON error envelope', function () {",
+              "    pm.expect(data.success).to.equal(false);",
+              "    pm.expect(data.message).to.be.a('string');",
+              "    pm.expect(data.message.length).to.be.above(0);",
+              "  });",
+              "} else {",
+              "  const query = Object.fromEntries(pm.request.url.query.all().filter(item => !item.disabled).map(item => [item.key, item.value]));",
+              "  pm.test('Response is a raw movie array', function () { pm.expect(data).to.be.an('array'); });",
+              "  pm.test('Every movie satisfies all requested filters', function () {",
+              "    pm.expect(data.every(movie =>",
+              "      (!query.search || movie.title.toLowerCase().includes(query.search.trim().toLowerCase())) &&",
+              "      (!query.genre || movie.genre.toLowerCase() === query.genre.trim().toLowerCase()) &&",
+              "      (!query.releaseYear || movie.releaseYear === Number(query.releaseYear)) &&",
+              "      (!query.status || movie.status === query.status) &&",
+              "      (!query.minRating || (typeof movie.rating === 'number' && movie.rating >= Number(query.minRating)))",
+              "    )).to.equal(true);",
+              "  });",
+              "  if (pm.info.requestName === 'No matching titles') {",
+              "    pm.test('No matches returns an empty array', function () { pm.expect(data).to.have.lengthOf(0); });",
+              "  }",
+              "  if (query.sort) {",
+              "    const descending = query.sort.endsWith('_desc');",
+              "    const value = movie => {",
+              "      if (query.sort.startsWith('title_')) return movie.title.toLowerCase();",
+              "      if (query.sort.startsWith('year_')) return movie.releaseYear;",
+              "      if (query.sort.startsWith('rating_')) return typeof movie.rating === 'number' && movie.rating >= 1 && movie.rating <= 10 ? movie.rating : null;",
+              "      const date = Date.parse(movie.addedDate);",
+              "      return Number.isFinite(date) ? date : null;",
+              "    };",
+              "    pm.test('Sort direction is correct and missing values stay last', function () {",
+              "      const values = data.map(value);",
+              "      let missing = false;",
+              "      for (let index = 0; index < values.length; index++) {",
+              "        if (values[index] === null) { missing = true; continue; }",
+              "        pm.expect(missing, 'A rated/dated movie followed an unrated/undated movie').to.equal(false);",
+              "        if (index > 0) pm.expect(descending ? values[index] <= values[index - 1] : values[index] >= values[index - 1]).to.equal(true);",
+              "      }",
+              "    });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Search titles (case insensitive)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?search=iNtEr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "iNtEr"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter genre (case insensitive)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?genre=sCiEnCe+fiction",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "genre",
+                  "value": "sCiEnCe fiction"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter release year",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?releaseYear=2014",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "releaseYear",
+                  "value": "2014"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter viewing status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?status=WATCHED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "WATCHED"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter minimum rating",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?minRating=8.5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "minRating",
+                  "value": "8.5"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Combined filters (AND)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?search=inter&genre=Science+fiction&releaseYear=2014&status=WATCHED&minRating=8",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "inter"
+                },
+                {
+                  "key": "genre",
+                  "value": "Science fiction"
+                },
+                {
+                  "key": "releaseYear",
+                  "value": "2014"
+                },
+                {
+                  "key": "status",
+                  "value": "WATCHED"
+                },
+                {
+                  "key": "minRating",
+                  "value": "8"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sort added_desc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?sort=added_desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "added_desc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sort added_asc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?sort=added_asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "added_asc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sort title_asc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?sort=title_asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "title_asc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sort title_desc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?sort=title_desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "title_desc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sort year_desc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?sort=year_desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "year_desc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sort year_asc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?sort=year_asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "year_asc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sort rating_desc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?sort=rating_desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "rating_desc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sort rating_asc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?sort=rating_asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "rating_asc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "No matching titles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?search=__movie_watchlist_missing_title_04__",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "__movie_watchlist_missing_title_04__"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid minimum rating",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?minRating=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "minRating",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid sort",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movies?sort=unsupported",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "unsupported"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }

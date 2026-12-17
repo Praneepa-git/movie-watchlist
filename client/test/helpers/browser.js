@@ -17,14 +17,15 @@ export const browserPath = [
   '/usr/bin/google-chrome',
 ].find((candidate) => candidate && existsSync(candidate))
 
-export async function createBrowserTest(initializePage) {
+export async function createBrowserTest(initializePage, { handleApi } = {}) {
   const dist = fileURLToPath(new URL('../../dist/', import.meta.url))
   if (!existsSync(path.join(dist, 'index.html'))) throw new Error('Build the client before running browser tests.')
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'movie-watchlist-form-test-'))
-  // Serve the built frontend only. These tests never forward requests to the real backend.
+  // Serve the frontend with an optional isolated API; never forward to the real backend.
   const server = http.createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname
     if (pathname.startsWith('/api/')) {
+      if (handleApi) return handleApi(request, response)
       response.writeHead(500, { 'Content-Type': 'application/json' })
       response.end(JSON.stringify({ success: false, message: 'An API mock was not installed.' }))
       return

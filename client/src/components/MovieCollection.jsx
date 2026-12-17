@@ -10,8 +10,9 @@ const emptyMessages = {
   favorites: ['No favorites yet', 'Use a movie’s favorite button to add it here.'],
 }
 
-function MovieCollection({ collection = 'all' }) {
-  const { movies, status, error, loadMovies } = useMovies()
+function MovieCollection({ collection = 'all', result = null, filtered = false, onClear }) {
+  const complete = useMovies()
+  const { movies, status, error, loadMovies } = result ?? complete
   const isLoading = status === 'idle' || status === 'loading'
   const ready = status === 'success' || status === 'empty'
   const selected = selectMovies(movies, collection)
@@ -21,7 +22,7 @@ function MovieCollection({ collection = 'all' }) {
     <div className="space-y-4">
       <p role="status" className="text-text-secondary">
         {isLoading && 'Loading movies...'}
-        {ready && `${selected.length} ${selected.length === 1 ? 'movie' : 'movies'} in ${collection === 'all' ? 'your collection' : collection === 'watched' ? 'watched history' : collection}.`}
+        {ready && (filtered ? `${selected.length} matching ${selected.length === 1 ? 'movie' : 'movies'}.` : `${selected.length} ${selected.length === 1 ? 'movie' : 'movies'} in ${collection === 'all' ? 'your collection' : collection === 'watched' ? 'watched history' : collection}.`)}
       </p>
       <div aria-busy={isLoading}>
         {isLoading && <p className="rounded-2xl border border-border bg-surface p-6 sm:p-8">Fetching your collection. Please wait.</p>}
@@ -34,9 +35,9 @@ function MovieCollection({ collection = 'all' }) {
         )}
         {ready && selected.length === 0 && (
           <section aria-labelledby="collection-empty-heading" className="space-y-4 rounded-2xl border border-border bg-surface p-6 sm:p-8">
-            <h2 id="collection-empty-heading">{emptyHeading}</h2>
-            <p className="text-text-secondary">{emptyDescription}</p>
-            <Link to={collection === 'all' ? '/movies/new' : '/movies'} className="button-primary">{collection === 'all' ? 'Add Movie' : 'Browse All Movies'}</Link>
+            <h2 id="collection-empty-heading">{filtered ? 'No movies match your filters' : emptyHeading}</h2>
+            <p className="text-text-secondary">{filtered ? 'Try a different title or clear your filters to see the full collection.' : emptyDescription}</p>
+            {filtered ? <button type="button" onClick={onClear} className="button-primary">Clear filters</button> : <Link to={collection === 'all' ? '/movies/new' : '/movies'} className="button-primary">{collection === 'all' ? 'Add Movie' : 'Browse All Movies'}</Link>}
           </section>
         )}
         {ready && selected.length > 0 && <MovieGrid movies={selected} showHistory={collection === 'watched'} />}

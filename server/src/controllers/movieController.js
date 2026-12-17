@@ -1,5 +1,6 @@
 import { mutateMovies, readMovies } from '../services/movieStorage.js';
 import { createMovie as createValidatedMovie, validateMovieUpdate } from '../utils/movieValidation.js';
+import { parseMovieQuery, queryMovies } from '../utils/movieQuery.js';
 
 function findMovieIndex(movies, id) {
   const index = movies.findIndex(movie => movie.id === id);
@@ -15,8 +16,9 @@ function findMovieIndex(movies, id) {
 
 export async function getMovies(req, res, next) {
   try {
+    const query = parseMovieQuery(req.query);
     const movies = await readMovies();
-    res.json(movies);
+    res.json(queryMovies(movies, query));
   } catch (error) {
     next(error);
   }
