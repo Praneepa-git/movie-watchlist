@@ -7,6 +7,7 @@ function MoviesProvider({ children }) {
   const [state, setState] = useState({ movies: [], status: 'idle', error: null })
   const [entities, setEntities] = useState(() => new Map())
   const [pendingIds, setPendingIds] = useState(() => new Set())
+  const [mutationVersion, setMutationVersion] = useState(0)
   const cacheRef = useRef(new Map())
   const revisionsRef = useRef(new Map())
   const locksRef = useRef(new Set())
@@ -47,6 +48,7 @@ function MoviesProvider({ children }) {
   }, [state.status, loadMovies])
 
   const commitMovie = useCallback((movie, deleted = false) => {
+    setMutationVersion((version) => version + 1)
     const id = movie.id
     revisionsRef.current.set(id, (revisionsRef.current.get(id) ?? 0) + 1)
     cacheMovie(id, deleted ? null : movie)
@@ -108,8 +110,8 @@ function MoviesProvider({ children }) {
   }, [])
 
   const value = useMemo(
-    () => ({ ...state, entities, pendingIds, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie }),
-    [state, entities, pendingIds, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie],
+    () => ({ ...state, entities, pendingIds, mutationVersion, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie }),
+    [state, entities, pendingIds, mutationVersion, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie],
   )
   return <MoviesContext.Provider value={value}>{children}</MoviesContext.Provider>
 }

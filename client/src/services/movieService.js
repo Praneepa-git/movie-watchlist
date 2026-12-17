@@ -29,8 +29,14 @@ function moviePath(id) {
   return `/movies/${encodeURIComponent(id)}`
 }
 
-export async function getMovies({ signal } = {}) {
-  const movies = await apiRequest('/movies', { signal })
+export async function getMovies({ signal, ...query } = {}) {
+  const parameters = new URLSearchParams()
+  for (const field of ['search', 'genre', 'releaseYear', 'status', 'minRating', 'sort']) {
+    const value = query[field]
+    if (value !== undefined && value !== null && String(value).trim() !== '') parameters.set(field, String(value).trim())
+  }
+  const suffix = parameters.size ? `?${parameters}` : ''
+  const movies = await apiRequest(`/movies${suffix}`, { signal })
   if (!Array.isArray(movies)) throw invalidResponse()
 
   const ids = new Set()

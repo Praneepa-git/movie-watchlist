@@ -1,6 +1,7 @@
 import { CircleCheck } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import MovieCollection from '../components/MovieCollection.jsx'
+import AllMoviesBrowser from '../components/AllMoviesBrowser.jsx'
 
 const collections = {
   all: { title: 'All Movies', description: 'Browse your entire movie collection.' },
@@ -22,7 +23,7 @@ function MoviesPage({ collection }) {
       {message && <p role="status" className="flex items-start gap-3 rounded-xl border border-border bg-surface p-4 [overflow-wrap:anywhere]">
         <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-rating" /><span>{message}</span>
       </p>}
-      <MovieCollection collection={collection} />
+      {collection === 'all' ? <AllMoviesBrowser /> : <MovieCollection collection={collection} />}
     </div>
   )
 }

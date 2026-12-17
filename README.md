@@ -59,8 +59,8 @@ JSON HTTP 500 response and logs details in the server terminal. Corrupted data i
 left untouched; back it up and repair it manually before restarting. Malformed JSON
 request bodies receive a JSON HTTP 400 response.
 
-The backend provides health checks and movie CRUD APIs. It has no database,
-authentication, external movie API, search, filtering, or statistics.
+The backend provides health checks, movie CRUD, search, filtering, and sorting.
+It has no database, authentication, external movie API, or statistics endpoint.
 
 ## Movie validation and safe storage (Task 02.1)
 
@@ -214,6 +214,48 @@ fields preserve each other; for conflicting changes to the same field, the last
 operation in the queue wins. A mutation targeting an already deleted movie
 returns 404 and cannot recreate it.
 
+## Movie search, filters and sorting (Tasks 04.1–04.6)
+
+`GET /api/movies` accepts the optional query parameters below. Responses remain
+raw movie arrays; multiple filters use **AND** logic. An omitted query preserves
+the stored array order. Results never reorder or rewrite the JSON storage file.
+
+| Parameter | Meaning |
+| --- | --- |
+| `search` | Trimmed, case-insensitive partial title match; blank search is ignored |
+| `genre` | Trimmed, case-insensitive exact genre match |
+| `releaseYear` | Integer from 1888 through the current server year + 5 |
+| `status` | `PLANNED`, `WATCHING`, or `WATCHED` |
+| `minRating` | Decimal number from 1–10; excludes unrated movies |
+| `sort` | One of the values below; omitted means stored/default order |
+
+Sort values: `added_desc` (recently added), `added_asc` (oldest added),
+`title_asc`, `title_desc`, `year_desc`, `year_asc`, `rating_desc`, `rating_asc`.
+Unrated movies stay last in both rating orders. Missing/invalid added dates stay
+last in both added-date orders. Ties use case-insensitive title, exact title,
+then ID ascending, independently of the primary sort direction. Text comparisons
+use locale-independent lexical ordering. Sorting works on a new array.
+
+Unknown/repeated parameters, blank values other than `search`, invalid numeric
+ranges, invalid statuses and unsupported sorts return HTTP 400 using the existing
+`{"success":false,"message":"..."}` envelope. Years use decimal integer digits;
+minimum ratings use decimal notation. No matches return `[]`, not 404.
+
+Read-only examples:
+
+```powershell
+curl.exe "http://localhost:5000/api/movies?search=INTER&sort=title_asc"
+curl.exe "http://localhost:5000/api/movies?genre=Science%20fiction&releaseYear=2014&status=WATCHED&minRating=8.5&sort=rating_desc"
+```
+
+All Movies uses the backend for active queries and debounces title typing by
+300 ms. Genre/year choices come from the complete shared collection; query
+results are separate from that cache. Clear filters restores the default order.
+Watchlist, Watched history and Favorites retain their existing membership rules.
+Confirmed mutations invalidate active queries. Filter controls reset when leaving
+All Movies; they are not persisted in the URL or local storage. The minimum-rating
+dropdown offers whole-number thresholds; the API also accepts decimal thresholds.
+
 ## Run the Postman collection locally
 
 1. From the repository root, start the backend with `npm --prefix server start`.
@@ -223,7 +265,7 @@ returns 404 and cannot recreate it.
 3. Select the **Movie Watchlist - Local** environment. Its exported values are
    `baseUrl = http://localhost:5000` and an empty `movieId`. If using another local
    port, change `baseUrl` in the selected environment.
-4. Run all eight requests in their saved order, either manually or with the
+4. Run the original eight requests in their saved order, either manually or with the
    Collection Runner: Health Check, Get All Movies, Create Movie, Get Movie by ID,
    Update Movie, Delete Movie, Create Movie - Invalid Input, Get Movie - Not Found.
 5. Review Postman's test results. Expected statuses in that order are
@@ -239,3 +281,7 @@ environment for Git; keep credentials and account-specific metadata out of expor
 This collection changes local development data in `server/data/movies.json`.
 A complete successful run deletes the movie it created; interrupted or failed
 runs can leave a test record behind. Stop the backend with Ctrl+C when finished.
+
+The **Search, Filtering and Sorting (read-only)** folder contains only GET requests,
+including combined filters, all eight sorts and invalid-query assertions. Run
+that folder alone to verify queries without creating, updating or deleting records.

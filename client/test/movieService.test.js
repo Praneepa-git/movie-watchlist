@@ -22,6 +22,24 @@ afterEach(() => {
   globalThis.fetch = originalFetch
 })
 
+test('query options use URLSearchParams, omit blank values and preserve cancellation signals', async () => {
+  const controller = new AbortController()
+  globalThis.fetch = async (url, options) => {
+    const parsed = new URL(url, 'http://localhost')
+    assert.equal(parsed.pathname, '/api/movies')
+    assert.equal(parsed.searchParams.get('search'), 'A & B?')
+    assert.equal(parsed.searchParams.get('genre'), 'Science fiction')
+    assert.equal(parsed.searchParams.get('releaseYear'), '2014')
+    assert.equal(parsed.searchParams.get('minRating'), '8.5')
+    assert.equal(parsed.searchParams.get('sort'), 'rating_desc')
+    assert.equal(parsed.searchParams.has('status'), false)
+    assert.equal(parsed.searchParams.has('unsupported'), false)
+    assert.equal(options.signal, controller.signal)
+    return Response.json([])
+  }
+  assert.deepEqual(await getMovies({ search: ' A & B? ', genre: 'Science fiction', releaseYear: 2014, minRating: 8.5, status: '', sort: 'rating_desc', unsupported: 'ignored', signal: controller.signal }), [])
+})
+
 test('collection reads use relative URLs and return raw arrays, including empty collections', async () => {
   const controller = new AbortController()
   globalThis.fetch = async (url, options) => {
