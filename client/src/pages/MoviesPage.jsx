@@ -1,4 +1,5 @@
 import PagePlaceholder from '../components/PagePlaceholder.jsx'
+import MovieCollection from '../components/MovieCollection.jsx'
 
 const collections = {
   all: {
@@ -21,6 +22,18 @@ const collections = {
 
 function MoviesPage({ collection }) {
   const { title, description } = collections[collection]
+
+  if (collection === 'all') {
+    return (
+      <div className="space-y-8">
+        <header className="space-y-3">
+          <h1>{title}</h1>
+          <p className="max-w-2xl text-text-secondary">{description}</p>
+        </header>
+        <MovieCollection />
+      </div>
+    )
+  }
 
   return (
     <PagePlaceholder title={title} description={description}>

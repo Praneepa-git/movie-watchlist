@@ -8,5 +8,12 @@ export default defineConfig({
     // Keep the documented development URL stable when another process uses this port.
     port: 5174,
     strictPort: true,
+    proxy: {
+      // The backend routes already include /api, so preserve the request path.
+      '/api': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+    },
   },
 })
