@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { LoaderCircle, Plus } from 'lucide-react'
+import { LoaderCircle, Plus, Save } from 'lucide-react'
 import { createMovieFormValues, validateMovieForm } from '../utils/movieFormValidation.js'
 
 const fieldLabels = {
@@ -30,12 +30,13 @@ function FormField({ id, label, required, hint, error, children }) {
   )
 }
 
-function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie' }) {
+function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie', mode = 'create' }) {
   const formId = useId()
   const [values, setValues] = useState(() => createMovieFormValues(initialValues))
   const [errors, setErrors] = useState({})
   const [submissionError, setSubmissionError] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [feedback, setFeedback] = useState('')
   const submissionLock = useRef(false)
   const isMounted = useRef(false)
   const errorSummaryRef = useRef(null)
@@ -51,6 +52,7 @@ function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie
   }
 
   function handleChange(event) {
+    setFeedback('')
     const { name, value, type, checked } = event.target
     setValues((previous) => ({ ...previous, [name]: type === 'checkbox' ? checked : value }))
     setErrors((previous) => {
@@ -95,11 +97,15 @@ function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie
       // Number/date inputs can display an incomplete value while exposing an empty string.
       if (event.currentTarget.elements.namedItem(name)?.validity.badInput) validationValues[name] = 'invalid'
     }
-    const result = validateMovieForm(validationValues)
+    const result = validateMovieForm(validationValues, undefined, mode === 'edit' ? initialValues : undefined)
     setErrors(result.errors)
     setSubmissionError(null)
     if (!result.payload) {
       focusErrorSummary()
+      return
+    }
+    if (mode === 'edit' && Object.keys(result.payload).length === 0) {
+      setFeedback('No changes to save.')
       return
     }
 
@@ -109,7 +115,7 @@ function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie
       await onSubmit(result.payload)
     } catch (error) {
       if (isMounted.current) {
-        setSubmissionError(error.message || 'The movie could not be added. Please try again.')
+        setSubmissionError(error.message || 'The movie could not be saved. Please try again.')
         focusErrorSummary()
       }
     } finally {
@@ -124,7 +130,7 @@ function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie
 
       {(Object.keys(errors).length > 0 || submissionError) && (
         <div ref={errorSummaryRef} tabIndex={-1} role="alert" className="space-y-3 rounded-xl border border-rating bg-surface p-5">
-          <h2 className="text-lg">{submissionError ? 'Movie could not be added' : 'Please check the form'}</h2>
+          <h2 className="text-lg">{submissionError ? 'Movie could not be saved' : 'Please check the form'}</h2>
           {submissionError && <p className="text-text-secondary [overflow-wrap:anywhere]">{submissionError} Your entries have been preserved.</p>}
           {Object.keys(errors).length > 0 && (
             <ul className="list-inside list-disc space-y-2 text-sm">
@@ -189,13 +195,13 @@ function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie
         </div>
       </fieldset>
 
-      <p role="status" className="text-sm text-text-secondary">{isSubmitting ? 'Saving movie. Please wait...' : ''}</p>
+      <p role="status" className="text-sm text-text-secondary">{isSubmitting ? 'Saving movie. Please wait...' : feedback}</p>
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button type="button" onClick={onCancel} disabled={isSubmitting} className="min-h-11 rounded-lg border border-border px-5 py-3 font-semibold hover:bg-surface disabled:cursor-wait">
           Cancel
         </button>
         <button type="submit" disabled={isSubmitting} className="button-primary gap-2 disabled:cursor-wait">
-          {isSubmitting ? <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" /> : <Plus aria-hidden="true" className="size-5" />}
+          {isSubmitting ? <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" /> : mode === 'edit' ? <Save aria-hidden="true" className="size-5" /> : <Plus aria-hidden="true" className="size-5" />}
           {isSubmitting ? 'Saving...' : submitLabel}
         </button>
       </div>

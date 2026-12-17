@@ -1,51 +1,45 @@
 import { Link } from 'react-router-dom'
 import useMovies from '../hooks/useMovies.js'
+import { selectMovies } from '../utils/movieCollections.js'
 import MovieGrid from './MovieGrid.jsx'
 
-function MovieCollection() {
+const emptyMessages = {
+  all: ['No movies yet', 'Start your collection by adding a movie.'],
+  watchlist: ['Your watchlist is empty', 'Movies marked Planned or Watching will appear here.'],
+  watched: ['No watched movies yet', 'Movies marked Watched will appear in your history.'],
+  favorites: ['No favorites yet', 'Use a movie’s favorite button to add it here.'],
+}
+
+function MovieCollection({ collection = 'all' }) {
   const { movies, status, error, loadMovies } = useMovies()
   const isLoading = status === 'idle' || status === 'loading'
+  const ready = status === 'success' || status === 'empty'
+  const selected = selectMovies(movies, collection)
+  const [emptyHeading, emptyDescription] = emptyMessages[collection]
 
   return (
     <div className="space-y-4">
       <p role="status" className="text-text-secondary">
-        {isLoading && 'Loading movies…'}
-        {status === 'success' && `${movies.length} ${movies.length === 1 ? 'movie' : 'movies'} in your collection.`}
-        {status === 'empty' && 'Your collection is empty.'}
+        {isLoading && 'Loading movies...'}
+        {ready && `${selected.length} ${selected.length === 1 ? 'movie' : 'movies'} in ${collection === 'all' ? 'your collection' : collection === 'watched' ? 'watched history' : collection}.`}
       </p>
-
       <div aria-busy={isLoading}>
-        {isLoading && (
-          <p className="rounded-2xl border border-border bg-surface p-6 sm:p-8">
-            Fetching your collection. Please wait.
-          </p>
-        )}
-
+        {isLoading && <p className="rounded-2xl border border-border bg-surface p-6 sm:p-8">Fetching your collection. Please wait.</p>}
         {status === 'error' && (
-          <section
-            aria-labelledby="collection-error-heading"
-            className="space-y-4 rounded-2xl border border-border bg-surface p-6 sm:p-8"
-          >
+          <section aria-labelledby="collection-error-heading" className="space-y-4 rounded-2xl border border-border bg-surface p-6 sm:p-8">
             <h2 id="collection-error-heading">Unable to load movies</h2>
             <p role="alert" className="break-words text-text-secondary">{error.message}</p>
-            <button type="button" className="button-primary" onClick={loadMovies}>
-              Try again
-            </button>
+            <button type="button" className="button-primary" onClick={loadMovies}>Try again</button>
           </section>
         )}
-
-        {status === 'empty' && (
-          <section
-            aria-labelledby="collection-empty-heading"
-            className="space-y-4 rounded-2xl border border-border bg-surface p-6 sm:p-8"
-          >
-            <h2 id="collection-empty-heading">No movies yet</h2>
-            <p className="text-text-secondary">Start your collection by adding a movie.</p>
-            <Link to="/movies/new" className="button-primary">Add Movie</Link>
+        {ready && selected.length === 0 && (
+          <section aria-labelledby="collection-empty-heading" className="space-y-4 rounded-2xl border border-border bg-surface p-6 sm:p-8">
+            <h2 id="collection-empty-heading">{emptyHeading}</h2>
+            <p className="text-text-secondary">{emptyDescription}</p>
+            <Link to={collection === 'all' ? '/movies/new' : '/movies'} className="button-primary">{collection === 'all' ? 'Add Movie' : 'Browse All Movies'}</Link>
           </section>
         )}
-
-        {status === 'success' && <MovieGrid movies={movies} />}
+        {ready && selected.length > 0 && <MovieGrid movies={selected} showHistory={collection === 'watched'} />}
       </div>
     </div>
   )

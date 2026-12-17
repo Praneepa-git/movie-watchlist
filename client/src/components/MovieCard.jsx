@@ -1,22 +1,22 @@
 import { useId } from 'react'
-import { Heart, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { formatRating } from '../utils/movieDisplay.js'
+import { formatMovieDate, formatRating } from '../utils/movieDisplay.js'
 import MoviePoster from './MoviePoster.jsx'
 import MovieStatusBadge from './MovieStatusBadge.jsx'
+import FavoriteButton from './FavoriteButton.jsx'
 
-function MovieCard({ movie }) {
+function MovieCard({ movie, showHistory = false }) {
   const titleId = useId()
   const metadataId = useId()
-  const isFavorite = movie.isFavorite === true
 
   return (
-    <article className="h-full min-w-0">
+    <article className="flex h-full min-w-0 flex-col rounded-2xl border border-border bg-surface">
       <Link
         to={`/movies/${encodeURIComponent(movie.id)}`}
         aria-labelledby={titleId}
         aria-describedby={metadataId}
-        className="group flex h-full min-w-0 flex-col rounded-2xl border border-border bg-surface hover:border-text-secondary"
+        className="group flex min-w-0 flex-1 flex-col rounded-t-2xl hover:bg-background focus-visible:-outline-offset-4"
       >
         <div className="overflow-hidden rounded-t-2xl">
           <MoviePoster posterUrl={movie.posterUrl} title={movie.title} />
@@ -43,14 +43,15 @@ function MovieCard({ movie }) {
                 <span className="sr-only">Personal rating: </span>
                 {formatRating(movie.rating)}
               </p>
-              <p className={`flex items-center gap-2 ${isFavorite ? 'text-rating' : 'text-text-secondary'}`}>
-                <Heart aria-hidden="true" className="size-4 shrink-0" fill={isFavorite ? 'currentColor' : 'none'} />
-                {isFavorite ? 'Favorite' : 'Not a favorite'}
-              </p>
+              {showHistory && <div className="space-y-1 text-text-secondary">
+                <p>Watched (UTC): {formatMovieDate(movie.watchedDate)}</p>
+                <p>{typeof movie.review === 'string' && movie.review.trim() ? 'Review available' : 'No review yet'}</p>
+              </div>}
             </div>
           </div>
         </div>
       </Link>
+      <div className="border-t border-border p-4"><FavoriteButton movie={movie} /></div>
     </article>
   )
 }

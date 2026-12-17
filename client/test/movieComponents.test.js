@@ -13,6 +13,7 @@ let MovieGrid
 let MoviePoster
 let MovieDetails
 let MovieStatusBadge
+let MoviesProvider
 
 const movie = {
   id: 'test/id',
@@ -39,6 +40,7 @@ before(async () => {
   MoviePoster = (await vite.ssrLoadModule('/src/components/MoviePoster.jsx')).default
   MovieDetails = (await vite.ssrLoadModule('/src/components/MovieDetails.jsx')).default
   MovieStatusBadge = (await vite.ssrLoadModule('/src/components/MovieStatusBadge.jsx')).default
+  MoviesProvider = (await vite.ssrLoadModule('/src/context/MoviesProvider.jsx')).default
 })
 
 after(async () => {
@@ -46,7 +48,7 @@ after(async () => {
 })
 
 function render(Component, props) {
-  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Component, props)))
+  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(MoviesProvider, null, createElement(Component, props))))
 }
 
 test('cards provide one named details link with movie metadata and escaped text', () => {
@@ -59,13 +61,14 @@ test('cards provide one named details link with movie metadata and escaped text'
     assert.ok(html.includes(text))
   }
   assert.ok(!html.includes('<A movie title>'))
-  assert.ok(!html.includes('<button'))
+  assert.ok(!html.match(/<a\b[\s\S]*?<\/a>/)[0].includes('<button'))
+  assert.ok(html.includes('aria-pressed="true"'))
 })
 
 test('unrated, non-favorite cards do not invent ratings', () => {
   const html = render(MovieCard, { movie: { ...movie, rating: null, isFavorite: false } })
   assert.ok(html.includes('Not rated'))
-  assert.ok(html.includes('Not a favorite'))
+  assert.ok(html.includes('Add to favorites'))
   assert.ok(!html.includes('0 / 10'))
 })
 

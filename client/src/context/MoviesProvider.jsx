@@ -1,23 +1,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { isRequestCancelled } from '../services/apiClient.js'
-import { getMovies } from '../services/movieService.js'
+import { ApiError, isRequestCancelled } from '../services/apiClient.js'
+import { deleteMovie, getMovieById, getMovies, updateMovie } from '../services/movieService.js'
 import MoviesContext from './MoviesContext.js'
 
 function MoviesProvider({ children }) {
   const [state, setState] = useState({ movies: [], status: 'idle', error: null })
+  const [entities, setEntities] = useState(() => new Map())
+  const [pendingIds, setPendingIds] = useState(() => new Set())
+  const cacheRef = useRef(new Map())
+  const revisionsRef = useRef(new Map())
+  const locksRef = useRef(new Set())
   const requestRef = useRef(null)
+
+  const cacheMovie = useCallback((id, movie) => {
+    const next = new Map(cacheRef.current)
+    next.set(id, movie)
+    cacheRef.current = next
+    setEntities(next)
+  }, [])
 
   const loadMovies = useCallback(async () => {
     requestRef.current?.abort()
     const controller = new AbortController()
     requestRef.current = controller
     setState((previous) => ({ ...previous, status: 'loading', error: null }))
-
     try {
       const movies = await getMovies({ signal: controller.signal })
-
-      // Only the latest request may publish results, even if cancellation arrives late.
       if (requestRef.current === controller && !controller.signal.aborted) {
+        const next = new Map(cacheRef.current)
+        for (const movie of movies) next.set(movie.id, movie)
+        cacheRef.current = next
+        setEntities(next)
         setState({ movies, status: movies.length ? 'success' : 'empty', error: null })
       }
     } catch (error) {
@@ -30,21 +43,64 @@ function MoviesProvider({ children }) {
   }, [])
 
   const ensureMovies = useCallback(() => {
-    // Load lazily and share an in-flight request across collection consumers.
     if (state.status === 'idle' && !requestRef.current) loadMovies()
   }, [state.status, loadMovies])
 
-  const addCreatedMovie = useCallback((movie) => {
-    // An older collection response must not overwrite a newly confirmed creation.
+  const commitMovie = useCallback((movie, deleted = false) => {
+    const id = movie.id
+    revisionsRef.current.set(id, (revisionsRef.current.get(id) ?? 0) + 1)
+    cacheMovie(id, deleted ? null : movie)
+    // Invalidate older collection snapshots before publishing confirmed mutations.
     requestRef.current?.abort()
     requestRef.current = null
-    setState((previous) => ({
-      movies: [...previous.movies.filter((existing) => existing.id !== movie.id), movie],
-      // A partial/unknown collection still needs its first complete GET on All Movies.
-      status: ['success', 'empty'].includes(previous.status) ? 'success' : 'idle',
-      error: null,
-    }))
-  }, [])
+    setState((previous) => {
+      const exists = previous.movies.some((existing) => existing.id === id)
+      const movies = deleted
+        ? previous.movies.filter((existing) => existing.id !== id)
+        : exists ? previous.movies.map((existing) => existing.id === id ? movie : existing) : [...previous.movies, movie]
+      const complete = ['success', 'empty'].includes(previous.status)
+      return { movies, status: complete ? (movies.length ? 'success' : 'empty') : 'idle', error: null }
+    })
+  }, [cacheMovie])
+
+  const addCreatedMovie = useCallback((movie) => commitMovie(movie), [commitMovie])
+
+  const readMovie = useCallback(async (id, { signal } = {}) => {
+    const revision = revisionsRef.current.get(id) ?? 0
+    let movie
+    try {
+      movie = await getMovieById(id, { signal })
+    } catch (error) {
+      if ((revisionsRef.current.get(id) ?? 0) === revision) throw error
+      // A failed older read must not hide a mutation that has already succeeded.
+    }
+    signal?.throwIfAborted()
+    // An individual GET can finish after an edit or deletion; return the confirmed newer value.
+    if ((revisionsRef.current.get(id) ?? 0) !== revision) {
+      const current = cacheRef.current.get(id)
+      if (current === null) throw new ApiError('Movie not found', { status: 404 })
+      return current
+    }
+    cacheMovie(id, movie)
+    return movie
+  }, [cacheMovie])
+
+  const mutateMovie = useCallback(async (id, operation, deleted = false) => {
+    if (locksRef.current.has(id)) throw new ApiError('This movie is already being updated. Please wait.', { code: 'BUSY' })
+    locksRef.current.add(id)
+    setPendingIds(new Set(locksRef.current))
+    try {
+      const result = await operation()
+      commitMovie(deleted ? { id } : result, deleted)
+      return result
+    } finally {
+      locksRef.current.delete(id)
+      setPendingIds(new Set(locksRef.current))
+    }
+  }, [commitMovie])
+
+  const saveMovie = useCallback((id, updates) => mutateMovie(id, () => updateMovie(id, updates)), [mutateMovie])
+  const removeMovie = useCallback((id) => mutateMovie(id, () => deleteMovie(id), true), [mutateMovie])
 
   useEffect(() => () => {
     requestRef.current?.abort()
@@ -52,10 +108,9 @@ function MoviesProvider({ children }) {
   }, [])
 
   const value = useMemo(
-    () => ({ ...state, loadMovies, ensureMovies, addCreatedMovie }),
-    [state, loadMovies, ensureMovies, addCreatedMovie],
+    () => ({ ...state, entities, pendingIds, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie }),
+    [state, entities, pendingIds, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie],
   )
-
   return <MoviesContext.Provider value={value}>{children}</MoviesContext.Provider>
 }
 

@@ -37,7 +37,22 @@ function isCalendarDate(value) {
   return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= monthLengths[month - 1]
 }
 
-export function validateMovieForm(values, currentYear = new Date().getFullYear()) {
+export function getMovieUpdates(payload, original) {
+  const baseline = createMovieFormValues(original)
+  const updates = {}
+  for (const [field, value] of Object.entries(payload)) {
+    if (!Object.hasOwn(baseline, field)) continue
+    let previous = baseline[field]
+    if (['releaseYear', 'duration', 'rating'].includes(field)) previous = previous === '' ? null : Number(previous)
+    else if (field === 'watchedDate') previous = previous || null
+    else if (typeof previous === 'string') previous = previous.trim()
+    // Compare the displayed calendar day, but omit unchanged dates to retain the exact ISO timestamp.
+    if (!Object.is(value, previous)) updates[field] = value
+  }
+  return updates
+}
+
+export function validateMovieForm(values, currentYear = new Date().getFullYear(), original) {
   const errors = {}
   const maximumReleaseYear = currentYear + 5
   const title = text(values.title)
@@ -98,5 +113,12 @@ export function validateMovieForm(values, currentYear = new Date().getFullYear()
     watchedDate,
   }
 
-  return { errors, payload: Object.keys(errors).length ? null : payload }
+  const submitted = original ? getMovieUpdates(payload, original) : payload
+  // Legacy optional values need not satisfy a new form restriction unless the user changes them.
+  if (original) {
+    for (const field of Object.keys(errors)) {
+      if (!Object.hasOwn(submitted, field)) delete errors[field]
+    }
+  }
+  return { errors, payload: Object.keys(errors).length ? null : submitted }
 }

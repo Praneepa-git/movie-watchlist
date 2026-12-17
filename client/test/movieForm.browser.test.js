@@ -7,6 +7,7 @@ const initializePage = `(() => {
   const scenario = new URL(location.href).searchParams.get('scenario');
   window.__formTest = { posts: [], reads: 0, movies: [existingMovie], complete: null };
   window.fetch = async (url, options = {}) => {
+    if (String(url) === '/api/movies/existing' && options.method === 'GET') return Response.json(existingMovie);
     if (String(url) !== '/api/movies') throw new Error('Unexpected test API request');
     if (!options.method || options.method === 'GET') {
       window.__formTest.reads++;
@@ -118,7 +119,7 @@ test('Add Movie form workflows with isolated API responses', { skip: !browserPat
       })
     }
 
-    await t.test('Cancel works, mobile fields fit the viewport, and editing remains a placeholder', async () => {
+    await t.test('Cancel works, mobile fields fit the viewport, and the edit form loads', async () => {
       await browser.open('/movies/new')
       await browser.waitFor('Boolean(document.querySelector("form"))')
       await browser.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 844, deviceScaleFactor: 1, mobile: true })
@@ -128,8 +129,8 @@ test('Add Movie form workflows with isolated API responses', { skip: !browserPat
       await browser.waitFor('location.pathname==="/movies"')
       assert.equal(await browser.evaluate('window.__formTest.posts.length'), 0)
       await browser.open('/movies/existing/edit')
-      await browser.waitFor('document.querySelector("h1")?.textContent==="Edit Movie"')
-      assert.equal(await browser.evaluate('document.querySelector("form")'), null)
+      await browser.waitFor('document.querySelector("h1")?.textContent==="Edit Movie" && Boolean(document.querySelector("form"))')
+      assert.equal(await browser.evaluate('document.querySelector("form [name=title]").value'), 'Existing test movie')
     })
   } finally {
     await browser.close()
