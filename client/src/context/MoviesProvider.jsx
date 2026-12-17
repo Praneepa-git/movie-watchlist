@@ -34,14 +34,26 @@ function MoviesProvider({ children }) {
     if (state.status === 'idle' && !requestRef.current) loadMovies()
   }, [state.status, loadMovies])
 
+  const addCreatedMovie = useCallback((movie) => {
+    // An older collection response must not overwrite a newly confirmed creation.
+    requestRef.current?.abort()
+    requestRef.current = null
+    setState((previous) => ({
+      movies: [...previous.movies.filter((existing) => existing.id !== movie.id), movie],
+      // A partial/unknown collection still needs its first complete GET on All Movies.
+      status: ['success', 'empty'].includes(previous.status) ? 'success' : 'idle',
+      error: null,
+    }))
+  }, [])
+
   useEffect(() => () => {
     requestRef.current?.abort()
     requestRef.current = null
   }, [])
 
   const value = useMemo(
-    () => ({ ...state, loadMovies, ensureMovies }),
-    [state, loadMovies, ensureMovies],
+    () => ({ ...state, loadMovies, ensureMovies, addCreatedMovie }),
+    [state, loadMovies, ensureMovies, addCreatedMovie],
   )
 
   return <MoviesContext.Provider value={value}>{children}</MoviesContext.Provider>

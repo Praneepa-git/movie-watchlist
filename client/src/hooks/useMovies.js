@@ -1,7 +1,7 @@
 import { useContext, useEffect } from 'react'
 import MoviesContext from '../context/MoviesContext.js'
 
-function useMovies() {
+function useMovies({ autoLoad = true } = {}) {
   const context = useContext(MoviesContext)
 
   if (!context) throw new Error('useMovies must be used inside MoviesProvider.')
@@ -9,8 +9,8 @@ function useMovies() {
   const { ensureMovies } = context
 
   useEffect(() => {
-    ensureMovies()
-  }, [ensureMovies])
+    if (autoLoad) ensureMovies()
+  }, [autoLoad, ensureMovies])
 
   return context
 }

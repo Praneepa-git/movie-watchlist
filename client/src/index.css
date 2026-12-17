@@ -67,6 +67,21 @@
 }
 
 @layer components {
+  .form-control {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+    background-color: var(--color-background);
+    color: var(--color-text);
+  }
+
+  .form-control[aria-invalid='true'] {
+    border-color: var(--color-rating);
+  }
+
   .button-primary {
     display: inline-flex;
     min-height: 2.75rem;

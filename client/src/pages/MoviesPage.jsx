@@ -1,5 +1,7 @@
 import PagePlaceholder from '../components/PagePlaceholder.jsx'
 import MovieCollection from '../components/MovieCollection.jsx'
+import { CircleCheck } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 
 const collections = {
   all: {
@@ -21,6 +23,7 @@ const collections = {
 }
 
 function MoviesPage({ collection }) {
+  const location = useLocation()
   const { title, description } = collections[collection]
 
   if (collection === 'all') {
@@ -30,6 +33,12 @@ function MoviesPage({ collection }) {
           <h1>{title}</h1>
           <p className="max-w-2xl text-text-secondary">{description}</p>
         </header>
+        {typeof location.state?.createdMovieTitle === 'string' && (
+          <p role="status" className="flex items-start gap-3 rounded-xl border border-border bg-surface p-4 [overflow-wrap:anywhere]">
+            <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-rating" />
+            <span>{location.state.createdMovieTitle} was added to your collection.</span>
+          </p>
+        )}
         <MovieCollection />
       </div>
     )
