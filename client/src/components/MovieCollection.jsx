@@ -1,11 +1,6 @@
 import { Link } from 'react-router-dom'
 import useMovies from '../hooks/useMovies.js'
-
-const statusLabels = {
-  PLANNED: 'Planned',
-  WATCHING: 'Watching',
-  WATCHED: 'Watched',
-}
+import MovieGrid from './MovieGrid.jsx'
 
 function MovieCollection() {
   const { movies, status, error, loadMovies } = useMovies()
@@ -50,29 +45,7 @@ function MovieCollection() {
           </section>
         )}
 
-        {status === 'success' && (
-          <ul aria-label="Movies" className="divide-y divide-border rounded-2xl border border-border bg-surface">
-            {movies.map((movie) => (
-              <li key={movie.id} className="space-y-4 p-6 sm:p-8">
-                <h2 className="text-xl">{movie.title}</h2>
-                <dl className="grid gap-4 text-sm sm:grid-cols-3">
-                  <div>
-                    <dt className="text-text-secondary">Release year</dt>
-                    <dd>{movie.releaseYear}</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-text-secondary">Genre</dt>
-                    <dd className="break-words">{movie.genre}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-text-secondary">Status</dt>
-                    <dd>{statusLabels[movie.status]}</dd>
-                  </div>
-                </dl>
-              </li>
-            ))}
-          </ul>
-        )}
+        {status === 'success' && <MovieGrid movies={movies} />}
       </div>
     </div>
   )

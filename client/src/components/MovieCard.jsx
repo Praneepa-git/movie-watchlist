@@ -1,0 +1,58 @@
+import { useId } from 'react'
+import { Heart, Star } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { formatRating } from '../utils/movieDisplay.js'
+import MoviePoster from './MoviePoster.jsx'
+import MovieStatusBadge from './MovieStatusBadge.jsx'
+
+function MovieCard({ movie }) {
+  const titleId = useId()
+  const metadataId = useId()
+  const isFavorite = movie.isFavorite === true
+
+  return (
+    <article className="h-full min-w-0">
+      <Link
+        to={`/movies/${encodeURIComponent(movie.id)}`}
+        aria-labelledby={titleId}
+        aria-describedby={metadataId}
+        className="group flex h-full min-w-0 flex-col rounded-2xl border border-border bg-surface hover:border-text-secondary"
+      >
+        <div className="overflow-hidden rounded-t-2xl">
+          <MoviePoster posterUrl={movie.posterUrl} title={movie.title} />
+        </div>
+
+        <div className="flex flex-1 flex-col gap-4 p-5">
+          <h2 id={titleId} className="line-clamp-2 text-lg leading-snug group-hover:underline">
+            {movie.title}
+          </h2>
+
+          <div id={metadataId} className="flex flex-1 flex-col gap-4">
+            <div className="space-y-1 text-sm text-text-secondary">
+              <p><span className="sr-only">Release year: </span>{movie.releaseYear}</p>
+              <p className="line-clamp-2 [overflow-wrap:anywhere]">
+                <span className="sr-only">Genre: </span>{movie.genre}
+              </p>
+            </div>
+
+            <div><MovieStatusBadge status={movie.status} /></div>
+
+            <div className="mt-auto space-y-2 border-t border-border pt-4 text-sm">
+              <p className="flex items-center gap-2">
+                <Star aria-hidden="true" className="size-4 shrink-0 text-rating" />
+                <span className="sr-only">Personal rating: </span>
+                {formatRating(movie.rating)}
+              </p>
+              <p className={`flex items-center gap-2 ${isFavorite ? 'text-rating' : 'text-text-secondary'}`}>
+                <Heart aria-hidden="true" className="size-4 shrink-0" fill={isFavorite ? 'currentColor' : 'none'} />
+                {isFavorite ? 'Favorite' : 'Not a favorite'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </Link>
+    </article>
+  )
+}
+
+export default MovieCard
