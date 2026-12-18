@@ -1,5 +1,6 @@
 import express from 'express';
 import movieRoutes from './routes/movieRoutes.js';
+import statisticsRoutes from './routes/statisticsRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
 
 const app = express();
@@ -14,6 +15,7 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/movies', movieRoutes);
+app.use('/api/statistics', statisticsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: 'Endpoint not found' });

@@ -14,7 +14,7 @@ export class MovieValidationError extends Error {
   }
 }
 
-function validateWatchedDate(value) {
+export function validateWatchedDate(value) {
   // Restrict accepted formats so Date.parse cannot guess ambiguous local dates.
   const match = typeof value === 'string' && value.match(
     /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|[+-]\d{2}:\d{2}))?$/,

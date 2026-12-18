@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, isRequestCancelled } from '../services/apiClient.js'
 import { deleteMovie, getMovieById, getMovies, updateMovie } from '../services/movieService.js'
+import { getStatistics } from '../services/statisticsService.js'
 import MoviesContext from './MoviesContext.js'
 
 function MoviesProvider({ children }) {
@@ -8,10 +9,36 @@ function MoviesProvider({ children }) {
   const [entities, setEntities] = useState(() => new Map())
   const [pendingIds, setPendingIds] = useState(() => new Set())
   const [mutationVersion, setMutationVersion] = useState(0)
+  const [statistics, setStatistics] = useState({ data: null, status: 'idle', error: null })
+  const statisticsRequestRef = useRef(null)
   const cacheRef = useRef(new Map())
   const revisionsRef = useRef(new Map())
   const locksRef = useRef(new Set())
   const requestRef = useRef(null)
+
+  const loadStatistics = useCallback(async () => {
+    // All consumers share one pending request; retries start only after it settles.
+    if (statisticsRequestRef.current) return
+    const controller = new AbortController()
+    statisticsRequestRef.current = controller
+    setStatistics({ data: null, status: 'loading', error: null })
+    try {
+      const data = await getStatistics({ signal: controller.signal })
+      if (statisticsRequestRef.current === controller && !controller.signal.aborted) {
+        setStatistics({ data, status: data.totalMovies ? 'success' : 'empty', error: null })
+      }
+    } catch (error) {
+      if (statisticsRequestRef.current === controller && !isRequestCancelled(error, controller.signal)) {
+        setStatistics({ data: null, status: 'error', error })
+      }
+    } finally {
+      if (statisticsRequestRef.current === controller) statisticsRequestRef.current = null
+    }
+  }, [])
+
+  const ensureStatistics = useCallback(() => {
+    if (statistics.status === 'idle') loadStatistics()
+  }, [statistics.status, loadStatistics])
 
   const cacheMovie = useCallback((id, movie) => {
     const next = new Map(cacheRef.current)
@@ -48,6 +75,11 @@ function MoviesProvider({ children }) {
   }, [state.status, loadMovies])
 
   const commitMovie = useCallback((movie, deleted = false) => {
+    // A confirmed write invalidates even an in-flight snapshot. Reload lazily when
+    // a statistics consumer is present, avoiding extra requests on collection pages.
+    statisticsRequestRef.current?.abort()
+    statisticsRequestRef.current = null
+    setStatistics({ data: null, status: 'idle', error: null })
     setMutationVersion((version) => version + 1)
     const id = movie.id
     revisionsRef.current.set(id, (revisionsRef.current.get(id) ?? 0) + 1)
@@ -105,13 +137,15 @@ function MoviesProvider({ children }) {
   const removeMovie = useCallback((id) => mutateMovie(id, () => deleteMovie(id), true), [mutateMovie])
 
   useEffect(() => () => {
+    statisticsRequestRef.current?.abort()
+    statisticsRequestRef.current = null
     requestRef.current?.abort()
     requestRef.current = null
   }, [])
 
   const value = useMemo(
-    () => ({ ...state, entities, pendingIds, mutationVersion, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie }),
-    [state, entities, pendingIds, mutationVersion, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie],
+    () => ({ ...state, statistics, loadStatistics, ensureStatistics, entities, pendingIds, mutationVersion, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie }),
+    [state, statistics, loadStatistics, ensureStatistics, entities, pendingIds, mutationVersion, loadMovies, ensureMovies, addCreatedMovie, readMovie, saveMovie, removeMovie],
   )
   return <MoviesContext.Provider value={value}>{children}</MoviesContext.Provider>
 }

@@ -792,6 +792,235 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Dashboard and Statistics (read-only)",
+      "description": "Run this folder in order. Captures the full collection as a read-only fixture, checks statistics with and without search/filter parameters, then confirms the movie collection is unchanged. No POST, PUT or DELETE requests. Avoid concurrent edits while running these snapshot assertions.",
+      "item": [
+        {
+          "name": "Capture complete statistics fixture",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('task05MoviesFixture');",
+                  "pm.test('Capture HTTP 200 movie array', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  pm.expect(Array.isArray(pm.response.json())).to.equal(true);",
+                  "});",
+                  "pm.collectionVariables.set('task05MoviesFixture', JSON.stringify(pm.response.json()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/movies"
+          },
+          "response": []
+        },
+        {
+          "name": "Get complete collection statistics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const stats = pm.response.json();",
+                  "const movies = JSON.parse(pm.collectionVariables.get('task05MoviesFixture'));",
+                  "const statuses = ['PLANNED', 'WATCHING', 'WATCHED'];",
+                  "const counts = Object.fromEntries(statuses.map(status => [status, movies.filter(movie => movie.status === status).length]));",
+                  "const ratings = movies.map(movie => movie.rating).filter(value => typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 10);",
+                  "const compareText = (a, b) => a < b ? -1 : a > b ? 1 : 0;",
+                  "function validTime(value) {",
+                  "  const match = typeof value === 'string' && value.match(/^(\\d{4})-(\\d{2})-(\\d{2})(?:T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,3})?(Z|[+-]\\d{2}:\\d{2}))?$/);",
+                  "  if (!match) return null;",
+                  "  const [, y, m, d, h, min, s, zone] = match;",
+                  "  const year = Number(y), month = Number(m), day = Number(d);",
+                  "  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);",
+                  "  const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];",
+                  "  if (year < 1 || month < 1 || month > 12 || day < 1 || day > lengths[month - 1]) return null;",
+                  "  if (h !== undefined && (Number(h) > 23 || Number(min) > 59 || Number(s) > 59 || (zone !== 'Z' && (Number(zone.slice(1, 3)) > 23 || Number(zone.slice(4)) > 59)))) return null;",
+                  "  const time = Date.parse(value);",
+                  "  return Number.isFinite(time) ? time : null;",
+                  "}",
+                  "pm.test('Statistics returns HTTP 200 JSON', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  pm.expect(pm.response.headers.get('Content-Type').includes('application/json')).to.equal(true);",
+                  "});",
+                  "pm.test('Totals, viewing statuses and favorites match the complete fixture', function () {",
+                  "  pm.expect(stats.totalMovies).to.equal(movies.length);",
+                  "  pm.expect(stats.plannedMovies).to.equal(counts.PLANNED);",
+                  "  pm.expect(stats.watchingMovies).to.equal(counts.WATCHING);",
+                  "  pm.expect(stats.watchedMovies).to.equal(counts.WATCHED);",
+                  "  pm.expect(stats.watchlistCount).to.equal(counts.PLANNED + counts.WATCHING);",
+                  "  pm.expect(stats.favoriteMovies).to.equal(movies.filter(movie => movie.isFavorite === true).length);",
+                  "  pm.expect(stats.statusDistribution).to.eql(statuses.map(status => ({status, count: counts[status]})));",
+                  "});",
+                  "pm.test('Ratings, completion and watched duration use eligible fixture values', function () {",
+                  "  pm.expect(stats.ratedMovies).to.equal(ratings.length);",
+                  "  pm.expect(stats.averageRating).to.eql(ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : null);",
+                  "  pm.expect(stats.completionPercentage).to.equal(movies.length ? counts.WATCHED / movies.length * 100 : 0);",
+                  "  const duration = movies.filter(movie => movie.status === 'WATCHED' && typeof movie.duration === 'number' && Number.isFinite(movie.duration) && movie.duration > 0).reduce((sum, movie) => sum + movie.duration, 0);",
+                  "  pm.expect(stats.totalWatchedDuration).to.equal(duration);",
+                  "});",
+                  "pm.test('Genres merge trimmed case variants with stable canonical labels', function () {",
+                  "  const genres = new Map();",
+                  "  movies.forEach(movie => {",
+                  "    const genre = (typeof movie.genre === 'string' ? movie.genre.trim().toLowerCase() : '') || 'unspecified';",
+                  "    genres.set(genre, (genres.get(genre) || 0) + 1);",
+                  "  });",
+                  "  pm.expect(stats.genreDistribution).to.eql([...genres].sort(([a], [b]) => compareText(a, b)).map(([genre, count]) => ({genre, count})));",
+                  "});",
+                  "pm.test('Activity has six UTC calendar months and never invents watched dates', function () {",
+                  "  const now = new Date(pm.response.headers.get('Date'));",
+                  "  const expected = Array.from({length: 6}, (_, index) => {",
+                  "    const date = new Date(now); date.setUTCDate(1); date.setUTCMonth(date.getUTCMonth() - 5 + index);",
+                  "    const month = date.toISOString().slice(0, 7);",
+                  "    const count = movies.filter(movie => {",
+                  "      const time = validTime(movie.watchedDate);",
+                  "      return movie.status === 'WATCHED' && time !== null && new Date(time).toISOString().slice(0, 7) === month;",
+                  "    }).length;",
+                  "    return {month, count};",
+                  "  });",
+                  "  pm.expect(stats.monthlyActivity).to.eql(expected);",
+                  "});",
+                  "pm.test('Latest five movies use dates descending and deterministic title/ID ties', function () {",
+                  "  const expected = [...movies].sort((a, b) => {",
+                  "    const at = validTime(a.addedDate), bt = validTime(b.addedDate);",
+                  "    const dates = at === null ? (bt === null ? 0 : 1) : bt === null ? -1 : bt - at;",
+                  "    const aTitle = typeof a.title === 'string' ? a.title : '', bTitle = typeof b.title === 'string' ? b.title : '';",
+                  "    return dates || compareText(aTitle.toLowerCase(), bTitle.toLowerCase()) || compareText(aTitle, bTitle) || compareText(a.id || '', b.id || '');",
+                  "  }).slice(0, 5);",
+                  "  pm.expect(stats.recentlyAddedMovies).to.eql(expected);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/statistics"
+          },
+          "response": []
+        },
+        {
+          "name": "Statistics ignore search and filter parameters",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const stats = pm.response.json();",
+                  "const movies = JSON.parse(pm.collectionVariables.get('task05MoviesFixture'));",
+                  "const statuses = ['PLANNED', 'WATCHING', 'WATCHED'];",
+                  "const counts = Object.fromEntries(statuses.map(status => [status, movies.filter(movie => movie.status === status).length]));",
+                  "const ratings = movies.map(movie => movie.rating).filter(value => typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 10);",
+                  "const compareText = (a, b) => a < b ? -1 : a > b ? 1 : 0;",
+                  "function validTime(value) {",
+                  "  const match = typeof value === 'string' && value.match(/^(\\d{4})-(\\d{2})-(\\d{2})(?:T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,3})?(Z|[+-]\\d{2}:\\d{2}))?$/);",
+                  "  if (!match) return null;",
+                  "  const [, y, m, d, h, min, s, zone] = match;",
+                  "  const year = Number(y), month = Number(m), day = Number(d);",
+                  "  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);",
+                  "  const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];",
+                  "  if (year < 1 || month < 1 || month > 12 || day < 1 || day > lengths[month - 1]) return null;",
+                  "  if (h !== undefined && (Number(h) > 23 || Number(min) > 59 || Number(s) > 59 || (zone !== 'Z' && (Number(zone.slice(1, 3)) > 23 || Number(zone.slice(4)) > 59)))) return null;",
+                  "  const time = Date.parse(value);",
+                  "  return Number.isFinite(time) ? time : null;",
+                  "}",
+                  "pm.test('Statistics returns HTTP 200 JSON', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  pm.expect(pm.response.headers.get('Content-Type').includes('application/json')).to.equal(true);",
+                  "});",
+                  "pm.test('Totals, viewing statuses and favorites match the complete fixture', function () {",
+                  "  pm.expect(stats.totalMovies).to.equal(movies.length);",
+                  "  pm.expect(stats.plannedMovies).to.equal(counts.PLANNED);",
+                  "  pm.expect(stats.watchingMovies).to.equal(counts.WATCHING);",
+                  "  pm.expect(stats.watchedMovies).to.equal(counts.WATCHED);",
+                  "  pm.expect(stats.watchlistCount).to.equal(counts.PLANNED + counts.WATCHING);",
+                  "  pm.expect(stats.favoriteMovies).to.equal(movies.filter(movie => movie.isFavorite === true).length);",
+                  "  pm.expect(stats.statusDistribution).to.eql(statuses.map(status => ({status, count: counts[status]})));",
+                  "});",
+                  "pm.test('Ratings, completion and watched duration use eligible fixture values', function () {",
+                  "  pm.expect(stats.ratedMovies).to.equal(ratings.length);",
+                  "  pm.expect(stats.averageRating).to.eql(ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : null);",
+                  "  pm.expect(stats.completionPercentage).to.equal(movies.length ? counts.WATCHED / movies.length * 100 : 0);",
+                  "  const duration = movies.filter(movie => movie.status === 'WATCHED' && typeof movie.duration === 'number' && Number.isFinite(movie.duration) && movie.duration > 0).reduce((sum, movie) => sum + movie.duration, 0);",
+                  "  pm.expect(stats.totalWatchedDuration).to.equal(duration);",
+                  "});",
+                  "pm.test('Genres merge trimmed case variants with stable canonical labels', function () {",
+                  "  const genres = new Map();",
+                  "  movies.forEach(movie => {",
+                  "    const genre = (typeof movie.genre === 'string' ? movie.genre.trim().toLowerCase() : '') || 'unspecified';",
+                  "    genres.set(genre, (genres.get(genre) || 0) + 1);",
+                  "  });",
+                  "  pm.expect(stats.genreDistribution).to.eql([...genres].sort(([a], [b]) => compareText(a, b)).map(([genre, count]) => ({genre, count})));",
+                  "});",
+                  "pm.test('Activity has six UTC calendar months and never invents watched dates', function () {",
+                  "  const now = new Date(pm.response.headers.get('Date'));",
+                  "  const expected = Array.from({length: 6}, (_, index) => {",
+                  "    const date = new Date(now); date.setUTCDate(1); date.setUTCMonth(date.getUTCMonth() - 5 + index);",
+                  "    const month = date.toISOString().slice(0, 7);",
+                  "    const count = movies.filter(movie => {",
+                  "      const time = validTime(movie.watchedDate);",
+                  "      return movie.status === 'WATCHED' && time !== null && new Date(time).toISOString().slice(0, 7) === month;",
+                  "    }).length;",
+                  "    return {month, count};",
+                  "  });",
+                  "  pm.expect(stats.monthlyActivity).to.eql(expected);",
+                  "});",
+                  "pm.test('Latest five movies use dates descending and deterministic title/ID ties', function () {",
+                  "  const expected = [...movies].sort((a, b) => {",
+                  "    const at = validTime(a.addedDate), bt = validTime(b.addedDate);",
+                  "    const dates = at === null ? (bt === null ? 0 : 1) : bt === null ? -1 : bt - at;",
+                  "    const aTitle = typeof a.title === 'string' ? a.title : '', bTitle = typeof b.title === 'string' ? b.title : '';",
+                  "    return dates || compareText(aTitle.toLowerCase(), bTitle.toLowerCase()) || compareText(aTitle, bTitle) || compareText(a.id || '', b.id || '');",
+                  "  }).slice(0, 5);",
+                  "  pm.expect(stats.recentlyAddedMovies).to.eql(expected);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/statistics?search=__missing_task05_title__&status=PLANNED&genre=Action"
+          },
+          "response": []
+        },
+        {
+          "name": "Verify statistics left collection unchanged",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statistics requests leave the fixture unchanged', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  pm.expect(pm.response.json()).to.eql(JSON.parse(pm.collectionVariables.get('task05MoviesFixture')));",
+                  "});",
+                  "pm.collectionVariables.unset('task05MoviesFixture');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/movies"
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }
