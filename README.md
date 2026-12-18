@@ -59,8 +59,8 @@ JSON HTTP 500 response and logs details in the server terminal. Corrupted data i
 left untouched; back it up and repair it manually before restarting. Malformed JSON
 request bodies receive a JSON HTTP 400 response.
 
-The backend provides health checks, movie CRUD, search, filtering, and sorting.
-It has no database, authentication, external movie API, or statistics endpoint.
+The backend provides health checks, movie CRUD, search, filtering, sorting and
+collection statistics. It has no database, authentication or external movie API.
 
 ## Movie validation and safe storage (Task 02.1)
 
@@ -285,3 +285,146 @@ runs can leave a test record behind. Stop the backend with Ctrl+C when finished.
 The **Search, Filtering and Sorting (read-only)** folder contains only GET requests,
 including combined filters, all eight sorts and invalid-query assertions. Run
 that folder alone to verify queries without creating, updating or deleting records.
+
+## Dashboard and statistics (Tasks 05.1–05.6)
+
+Start the backend on port **5000** and the frontend on **5174**, in separate terminals:
+
+```powershell
+npm --prefix server start
+npm --prefix client run dev
+```
+
+The existing Vite proxy forwards relative `/api` requests to the backend. The
+dashboard at `/` shows Total Movies, Watchlist, Watched Movies, Favorites, Average
+Rating, completion progress, planned/watching counts and up to five recent movie
+cards. Cards link to details and retain favorite controls. Summary links and
+shortcuts open the existing collections, Add Movie and Statistics pages.
+
+`/statistics` shows viewing status, genre and monthly activity charts using
+Recharts, alongside watched hours/minutes, rating and completion metrics. Charts
+resize to their containers, have tooltips/legends, and include full text counts
+for screen readers and readers who cannot distinguish chart colors. Long genre
+labels are shortened only on chart axes; full names appear below and in tooltips.
+An empty collection provides an Add Movie action; unrated collections explicitly
+say **No rated movies**. Both pages handle loading and API errors with retry.
+The chart library loads on demand when Statistics needs it.
+
+### Read-only statistics API
+
+`GET /api/statistics` returns HTTP 200 with a raw object, without a data wrapper.
+It reads the complete collection once through the shared storage service, ignores
+search/filter query parameters, and never writes movie records. Example response
+for a two-movie fixture (month keys advance with the current UTC month):
+
+```json
+{
+  "totalMovies": 2,
+  "plannedMovies": 1,
+  "watchingMovies": 0,
+  "watchedMovies": 1,
+  "watchlistCount": 1,
+  "favoriteMovies": 1,
+  "ratedMovies": 2,
+  "averageRating": 8.875,
+  "completionPercentage": 50,
+  "totalWatchedDuration": 125,
+  "genreDistribution": [{ "genre": "drama", "count": 2 }],
+  "statusDistribution": [
+    { "status": "PLANNED", "count": 1 },
+    { "status": "WATCHING", "count": 0 },
+    { "status": "WATCHED", "count": 1 }
+  ],
+  "monthlyActivity": [
+    { "month": "2026-07", "count": 0 },
+    { "month": "2026-08", "count": 0 },
+    { "month": "2026-09", "count": 0 },
+    { "month": "2026-10", "count": 0 },
+    { "month": "2026-11", "count": 0 },
+    { "month": "2026-12", "count": 1 }
+  ],
+  "recentlyAddedMovies": [
+    {
+      "id": "fixture-watched", "title": "Watched fixture", "releaseYear": 2000,
+      "genre": "Drama", "status": "WATCHED", "rating": 9.25, "duration": 125,
+      "isFavorite": true, "addedDate": "2026-12-18T10:00:00Z",
+      "watchedDate": "2026-12-18T12:00:00Z"
+    },
+    {
+      "id": "fixture-planned", "title": "Planned fixture", "releaseYear": 2001,
+      "genre": "DRAMA", "status": "PLANNED", "rating": 8.5,
+      "addedDate": "2026-12-17T10:00:00Z"
+    }
+  ]
+}
+```
+
+Calculation rules:
+
+- `totalMovies` counts every stored entry. Status counts recognize exact
+  `PLANNED`, `WATCHING`, `WATCHED` values; unknown legacy statuses are excluded
+  from these counts. Watchlist is planned plus watching.
+- Favorites require `isFavorite === true`, regardless of status. Ratings include
+  finite numeric values from 1 through 10, including decimals, in **all** statuses;
+  null, missing, out-of-range and nonnumeric values are excluded. Average is
+  `null` with no eligible ratings. The API preserves precision; pages round the
+  average to two decimal places.
+- Completion is watched / total × 100, or zero when empty. Pages show one decimal
+  place. Watched duration sums only finite positive numeric durations belonging
+  to watched movies; missing/invalid durations contribute nothing. The API returns
+  minutes including decimals; the hours/minutes display rounds the sum once to
+  the nearest minute.
+- Each movie's genre string is trimmed and lowercased for a stable label. Equivalent
+  names merge; groups sort lexically. Blank/missing/non-string genres use
+  `unspecified`. The single genre field is treated as one genre, not split on commas.
+- Monthly activity counts only watched movies with valid explicit watched dates,
+  in UTC calendar months. Exactly six months are returned, oldest first, including
+  the current month and zero months across year boundaries. Missing dates are
+  never inferred from added dates or status. Invalid calendar dates and timestamps
+  without a timezone are excluded using the existing date validation rules.
+- Recent movies are full stored objects, ordered by valid added date descending,
+  then lowercase title, exact title and ID ascending. Missing/invalid dates are
+  last. At most five are returned; aggregation never mutates storage ordering.
+- Empty arrays return zero counts, `null` average, empty genres/recent movies, three
+  zero status entries and six zero activity months. Storage errors retain HTTP 500
+  with `{"success":false,"message":"Internal server error"}`.
+
+The existing MoviesProvider owns one statistics cache shared by both pages, with
+no duplicate collection fetch for dashboard cards. Successful creation, editing,
+deletion, favorite and status updates abort any pending statistics read and
+invalidate the cache. A mounted consumer reloads immediately; otherwise the next
+visit loads fresh data. Request identity and cancellation checks prevent late
+responses from replacing newer data. Failed mutations leave the snapshot intact.
+All Movies filters have a separate result set and never affect these statistics.
+There is no polling for changes made outside this frontend session; reload the
+page to see external edits or to advance an idle page into a new calendar month.
+
+### Statistics testing and Postman
+
+Run from the repository root:
+
+```powershell
+npm --prefix server test
+npm --prefix client run build
+node --test client/test/*.test.js
+npm --prefix client run lint
+git diff --check
+Get-FileHash server/data/movies.json -Algorithm SHA256
+```
+
+Frontend tests use Node's existing test runner, Vite for JSX rendering, and the
+existing browser helper. Browser tests require the production build and an
+installed Edge/Chrome/Chromium; `MOVIE_WATCHLIST_BROWSER` can specify an executable.
+They explicitly skip if none is available. Backend tests use isolated temporary
+data files; browser tests serve only in-memory fixtures and never proxy to the
+live backend. Tests cover calculations, calendar boundaries, recent ordering,
+API/storage errors, rendering, retry, cache sharing, failed/successful mutations,
+late responses, filter independence and chart sizing at 1280, 375 and 320 pixels.
+
+In Postman, run only **Dashboard and Statistics (read-only)** in its saved order.
+Its four GET requests capture the complete collection as a fixture, assert all
+statistics against that fixture, verify filter independence, then confirm the
+collection is unchanged and remove the temporary fixture variable. Avoid concurrent
+edits during these snapshot assertions. No fixed totals or writable setup requests
+are needed. Its assertion scripts also run against isolated fixtures in the backend
+test suite; an interactive Postman run is optional.
