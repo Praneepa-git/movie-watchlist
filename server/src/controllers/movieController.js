@@ -5,6 +5,7 @@ import { parseMovieQuery, queryMovies } from '../utils/movieQuery.js';
 function findMovieIndex(movies, id) {
   const index = movies.findIndex(movie => movie.id === id);
 
+  // A missing resource is a 404, unlike an empty filtered collection (HTTP 200 []).
   if (index === -1) {
     const error = new Error('Movie not found');
     error.status = 404;
@@ -36,6 +37,7 @@ export async function getMovieById(req, res, next) {
 
 export async function createMovie(req, res, next) {
   try {
+    // Reject bad input before entering the file queue; publish success only after persistence.
     const movie = createValidatedMovie(req.body);
     await mutateMovies(movies => [...movies, movie]);
     res.status(201).location(`/api/movies/${movie.id}`).json(movie);

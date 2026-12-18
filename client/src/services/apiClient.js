@@ -20,6 +20,7 @@ function httpError(status, payload) {
   return new ApiError(message, { status })
 }
 
+/** Share JSON/error handling and relative URLs across the dev proxy and production origin. */
 export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   const headers = { Accept: 'application/json' }
   const options = { method, headers, signal }

@@ -19,7 +19,7 @@ const fieldLabels = {
 
 function FormField({ id, label, required, hint, error, children }) {
   return (
-    <div className="min-w-0 space-y-2">
+    <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
       <label htmlFor={id} className="block text-sm font-semibold">
         {label}{required && <span className="ml-1 text-rating" aria-hidden="true">*</span>}
       </label>
@@ -63,6 +63,7 @@ function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie
   }
 
   function controlProps(name, hint) {
+    // Stable descriptions connect hints and field errors to the same shared Add/Edit controls.
     const id = fieldId(name)
     return {
       id,
@@ -125,7 +126,7 @@ function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} aria-busy={isSubmitting} className="space-y-8">
+    <form noValidate onSubmit={handleSubmit} aria-busy={isSubmitting} className="mx-auto w-full max-w-4xl space-y-6">
       <p className="text-sm text-text-secondary">Fields marked <span className="text-rating">*</span> are required.</p>
 
       {(Object.keys(errors).length > 0 || submissionError) && (
@@ -142,7 +143,7 @@ function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie
         </div>
       )}
 
-      <fieldset disabled={isSubmitting} className="min-w-0 rounded-2xl border border-border bg-surface p-5 sm:p-8">
+      <fieldset disabled={isSubmitting} className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6">
         <legend className="px-2 text-xl font-semibold">Movie Information</legend>
         <div className="grid min-w-0 gap-6 md:grid-cols-2">
           {renderField('title', { required: true, autoComplete: 'off' })}
@@ -159,7 +160,7 @@ function MovieForm({ initialValues, onSubmit, onCancel, submitLabel = 'Add Movie
         </div>
       </fieldset>
 
-      <fieldset disabled={isSubmitting} className="min-w-0 rounded-2xl border border-border bg-surface p-5 sm:p-8">
+      <fieldset disabled={isSubmitting} className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6">
         <legend className="px-2 text-xl font-semibold">Viewing Information</legend>
         <div className="grid min-w-0 gap-6 md:grid-cols-2">
           <FormField id={fieldId('status')} label={fieldLabels.status} error={errors.status}>

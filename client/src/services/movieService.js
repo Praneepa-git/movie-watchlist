@@ -30,6 +30,7 @@ function moviePath(id) {
 }
 
 export async function getMovies({ signal, ...query } = {}) {
+  // Only supported, nonblank filters reach the API; URLSearchParams preserves literal titles.
   const parameters = new URLSearchParams()
   for (const field of ['search', 'genre', 'releaseYear', 'status', 'minRating', 'sort']) {
     const value = query[field]

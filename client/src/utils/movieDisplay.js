@@ -23,7 +23,7 @@ export function formatRating(value) {
 
 export function formatDuration(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
-    ? `${value} minutes`
+    ? `${value} ${value === 1 ? 'minute' : 'minutes'}`
     : 'Not recorded'
 }
 

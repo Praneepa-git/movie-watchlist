@@ -55,6 +55,7 @@ function validateInput(input, partial) {
     throw new MovieValidationError('Movie input must be a JSON object.');
   }
 
+  // A field allowlist protects server-owned metadata and catches misspelled client fields.
   const fields = Object.keys(input);
 
   for (const field of fields) {
@@ -142,6 +143,8 @@ function validateInput(input, partial) {
 export function createMovie(input) {
   const validated = validateInput(input, false);
 
+  // Defaults apply only on creation. IDs and timestamps are generated here, never trusted
+  // from clients; nullable optional values distinguish "not recorded" from a real zero.
   return {
     id: randomUUID(),
     duration: null,

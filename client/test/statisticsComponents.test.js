@@ -67,12 +67,12 @@ test('dashboard and statistics share loading, error/retry and useful empty state
 
 test('statistics renders watched hours, rating and completion metrics', () => {
   const html = render(StatisticsPage, { data, status: 'success' })
-  for (const text of ['Total watched time', '2h 5m', '125 minutes recorded', 'Average rating', '8.5 / 10', '50.0%', '1 rated movies']) assert.ok(html.includes(text))
+  for (const text of ['Total watched time', '2h 5m', '125 minutes recorded', 'Average rating', '8.5 / 10', '50.0%', '1 rated movie']) assert.ok(html.includes(text))
 })
 
 test('chart panels have full text summaries, UTC labels and explicit zero-data states', () => {
   const html = render(StatisticsCharts, {}, { data })
-  for (const text of ['Viewing status distribution', 'Genre distribution', 'Monthly viewing activity', 'Watched: 1 movies', 'drama: 2 movies', 'Aug 2025: 0 movies', 'Jan 2026: 0 movies', 'No viewing activity recorded', 'Latest six calendar months (UTC)', 'recharts-responsive-container']) assert.ok(html.includes(text), text)
+  for (const text of ['Viewing status distribution', 'Genre distribution', 'Monthly viewing activity', 'Watched: 1 movie', 'Drama: 2 movies', 'Aug 2025: 0 movies', 'Jan 2026: 0 movies', 'No viewing activity recorded', 'Latest six calendar months (UTC)', 'recharts-responsive-container']) assert.ok(html.includes(text), text)
   const empty = render(StatisticsCharts, {}, { data: calculateStatistics([]) })
   assert.ok(empty.includes('No viewing status data available.'))
   assert.ok(empty.includes('No genre data available.'))

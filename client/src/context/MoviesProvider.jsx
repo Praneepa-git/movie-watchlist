@@ -5,6 +5,8 @@ import { getStatistics } from '../services/statisticsService.js'
 import MoviesContext from './MoviesContext.js'
 
 function MoviesProvider({ children }) {
+  // Complete collections and per-ID entities share confirmed mutations; filtered
+  // results remain outside this cache so they cannot shrink dashboard totals.
   const [state, setState] = useState({ movies: [], status: 'idle', error: null })
   const [entities, setEntities] = useState(() => new Map())
   const [pendingIds, setPendingIds] = useState(() => new Set())

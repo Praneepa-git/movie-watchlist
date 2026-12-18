@@ -48,11 +48,11 @@
   }
 
   h1 {
-    font-size: clamp(2.25rem, 6vw, 3.5rem);
+    font-size: clamp(1.875rem, 4vw, 2.75rem);
   }
 
   h2 {
-    font-size: clamp(1.5rem, 4vw, 2rem);
+    font-size: clamp(1.25rem, 3vw, 1.75rem);
   }
 
   h3 {
@@ -67,6 +67,31 @@
 }
 
 @layer components {
+  /* Auto-fill reserves compact tracks even when a collection has only one movie. */
+  .movie-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  /* Keep native progress semantics while matching the track across browser engines. */
+  .watch-progress {
+    display: block;
+    appearance: none;
+    height: 0.75rem;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-background);
+    color: var(--color-primary);
+  }
+
+  .watch-progress::-webkit-progress-bar { background: var(--color-background); }
+  .watch-progress::-webkit-progress-value { background: var(--color-primary); border-radius: 999px; }
+  .watch-progress::-moz-progress-bar { background: var(--color-primary); border-radius: 999px; }
+
   .form-control {
     width: 100%;
     min-width: 0;
@@ -98,5 +123,10 @@
 
   .button-primary:hover {
     background-color: var(--color-primary-hover);
+  }
+
+  .button-primary:disabled {
+    cursor: wait;
+    opacity: 0.7;
   }
 }

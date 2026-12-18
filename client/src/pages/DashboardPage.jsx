@@ -3,7 +3,7 @@ import useStatistics from '../hooks/useStatistics.js'
 import MovieGrid from '../components/MovieGrid.jsx'
 import StatisticsState from '../components/StatisticsState.jsx'
 import { CompletionProgress, SummaryCard } from '../components/StatisticsSummary.jsx'
-import { averageRatingText } from '../utils/statisticsDisplay.js'
+import { averageRatingText, formatCount } from '../utils/statisticsDisplay.js'
 
 function DashboardPage() {
   const result = useStatistics()
@@ -20,12 +20,12 @@ function DashboardPage() {
       </header>
       <StatisticsState {...result} />
       {data && <>
-        <section aria-label="Collection summary" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-5">
+        <section aria-label="Collection summary" className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
           <SummaryCard label="Total Movies" value={data.totalMovies} to="/movies" />
           <SummaryCard label="Watchlist" value={data.watchlistCount} detail={`${data.plannedMovies} planned · ${data.watchingMovies} watching`} to="/watchlist" />
           <SummaryCard label="Watched Movies" value={data.watchedMovies} to="/watched" />
           <SummaryCard label="Favorites" value={data.favoriteMovies} to="/favorites" />
-          <SummaryCard label="Average Rating" value={averageRatingText(data)} detail={`${data.ratedMovies} rated movies`} accent />
+          <SummaryCard label="Average Rating" value={averageRatingText(data)} detail={formatCount(data.ratedMovies, 'rated movie')} accent />
         </section>
         <CompletionProgress data={data} />
         {data.recentlyAddedMovies.length > 0 && <section aria-labelledby="recent-heading" className="space-y-4">

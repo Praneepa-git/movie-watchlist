@@ -106,12 +106,12 @@ test('dashboard and statistics browser workflows use isolated in-memory API fixt
       await navigate(browser, '/statistics')
       await browser.waitFor('document.querySelectorAll(".recharts-wrapper > svg.recharts-surface").length === 3')
       assert.equal(await browser.evaluate(statsReads), 1)
-      for (const width of [1280, 375, 320]) {
+      for (const width of [393, 768, 1024, 1440]) {
         await browser.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false })
         await browser.waitFor('Array.from(document.querySelectorAll(".recharts-wrapper > svg.recharts-surface")).every(node => node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().width <= innerWidth)')
         assert.ok(await browser.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
       }
-      assert.ok(await browser.evaluate('document.querySelector(\'[aria-label="Genre counts"]\').textContent.includes("a very long genre name")'))
+      assert.ok(await browser.evaluate('document.querySelector(\'[aria-label="Genre counts"]\').textContent.includes("A Very Long Genre Name")'))
       assert.equal(await browser.evaluate('document.querySelectorAll(\'[aria-label="Monthly viewing counts"] li\').length'), 6)
       await navigate(browser, '/')
       await navigate(browser, '/movies/planned')

@@ -13,7 +13,7 @@ function MovieDetails({ movie }) {
 
   return (
     <article aria-labelledby="movie-title" className="grid min-w-0 items-start gap-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-      <div className="mx-auto w-full max-w-xs overflow-hidden rounded-2xl border border-border md:mx-0">
+      <div className="mx-auto w-full max-w-48 overflow-hidden rounded-2xl border border-border sm:max-w-56 md:mx-0 md:max-w-full">
         <MoviePoster posterUrl={movie.posterUrl} title={movie.title} loading="eager" />
       </div>
 
