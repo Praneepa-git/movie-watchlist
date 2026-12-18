@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { getStatistics } from '../src/services/statisticsService.js'
-import { averageRatingText, watchedTimeText } from '../src/utils/statisticsDisplay.js'
+import { averageRatingText, formatCount, genreLabel, watchedTimeText } from '../src/utils/statisticsDisplay.js'
 import { calculateStatistics } from '../../server/src/utils/movieStatistics.js'
 
 const originalFetch = globalThis.fetch
@@ -47,4 +47,8 @@ test('display helpers show unrated collections and round decimal totals before s
   assert.equal(watchedTimeText(0), '0h 0m')
   assert.equal(watchedTimeText(125), '2h 5m')
   assert.equal(watchedTimeText(119.75), '2h 0m')
+  assert.equal(formatCount(1), '1 movie')
+  assert.equal(formatCount(0), '0 movies')
+  assert.equal(formatCount(1, 'rated movie'), '1 rated movie')
+  assert.equal(genreLabel('science fiction / sci-fi'), 'Science Fiction / Sci-Fi')
 })

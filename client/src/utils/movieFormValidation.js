@@ -37,6 +37,7 @@ function isCalendarDate(value) {
   return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= monthLengths[month - 1]
 }
 
+/** Send only editable changes, preserving full saved timestamps and legacy optional values. */
 export function getMovieUpdates(payload, original) {
   const baseline = createMovieFormValues(original)
   const updates = {}
@@ -52,6 +53,7 @@ export function getMovieUpdates(payload, original) {
   return updates
 }
 
+/** Convert form strings to API types without turning blank nullable inputs into numeric zero. */
 export function validateMovieForm(values, currentYear = new Date().getFullYear(), original) {
   const errors = {}
   const maximumReleaseYear = currentYear + 5

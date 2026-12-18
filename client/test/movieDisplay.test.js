@@ -30,6 +30,7 @@ test('ratings preserve valid decimals and do not invent a rating for missing or 
 })
 
 test('duration and optional text handle absent values without rendering null or undefined', () => {
+  assert.equal(formatDuration(1), '1 minute')
   assert.equal(formatDuration(123.5), '123.5 minutes')
   for (const value of [undefined, null, '123', 0, -1, NaN, Infinity]) {
     assert.equal(formatDuration(value), 'Not recorded')

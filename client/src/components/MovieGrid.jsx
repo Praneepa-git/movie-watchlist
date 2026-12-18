@@ -2,9 +2,9 @@ import MovieCard from './MovieCard.jsx'
 
 function MovieGrid({ movies, showHistory = false }) {
   return (
-    <ul aria-label="Movies" className="grid min-w-0 grid-cols-1 gap-6 min-[480px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+    <ul aria-label="Movies" className="movie-grid">
       {movies.map((movie) => (
-        <li key={movie.id} className="min-w-0">
+        <li key={movie.id} className="w-full min-w-0 max-w-60">
           <MovieCard movie={movie} showHistory={showHistory} />
         </li>
       ))}

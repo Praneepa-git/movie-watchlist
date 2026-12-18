@@ -62,6 +62,7 @@ function compareNullable(a, b, direction) {
   return (a - b) * direction;
 }
 
+/** Apply combined AND filters to a copy, keeping the stored order untouched. */
 export function queryMovies(movies, query) {
   const result = movies.filter(movie => (
     (!query.search || movie.title.toLowerCase().includes(query.search))

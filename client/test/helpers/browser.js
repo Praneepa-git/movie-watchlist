@@ -17,12 +17,13 @@ export const browserPath = [
   '/usr/bin/google-chrome',
 ].find((candidate) => candidate && existsSync(candidate))
 
-export async function createBrowserTest(initializePage, { handleApi } = {}) {
+export async function createBrowserTest(initializePage, { handleApi, handleAsset, handleRequest } = {}) {
   const dist = fileURLToPath(new URL('../../dist/', import.meta.url))
   if (!existsSync(path.join(dist, 'index.html'))) throw new Error('Build the client before running browser tests.')
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'movie-watchlist-form-test-'))
   // Serve the frontend with an optional isolated API; never forward to the real backend.
   const server = http.createServer(async (request, response) => {
+    if (handleRequest) return handleRequest(request, response)
     const pathname = new URL(request.url, 'http://localhost').pathname
     if (pathname.startsWith('/api/')) {
       if (handleApi) return handleApi(request, response)
@@ -30,6 +31,7 @@ export async function createBrowserTest(initializePage, { handleApi } = {}) {
       response.end(JSON.stringify({ success: false, message: 'An API mock was not installed.' }))
       return
     }
+    if (handleAsset && await handleAsset(request, response)) return
     const candidate = path.resolve(dist, `.${pathname}`)
     if (candidate !== path.resolve(dist) && !candidate.startsWith(`${path.resolve(dist)}${path.sep}`)) {
       response.writeHead(403).end()
@@ -48,6 +50,7 @@ export async function createBrowserTest(initializePage, { handleApi } = {}) {
   let send
   let child
   let closed = false
+  const diagnostics = { console: [], exceptions: [], network: [] }
 
   async function close() {
     if (closed) return
@@ -89,6 +92,13 @@ export async function createBrowserTest(initializePage, { handleApi } = {}) {
     const pending = new Map()
     socket.onmessage = (event) => {
       const message = JSON.parse(event.data)
+      // Keep actual browser diagnostics available to tests instead of hiding warnings.
+      if (message.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(message.params.type)) {
+        diagnostics.console.push(message.params.args.map(argument => argument.value ?? argument.description).join(' '))
+      }
+      if (message.method === 'Runtime.exceptionThrown') diagnostics.exceptions.push(message.params.exceptionDetails)
+      if (message.method === 'Log.entryAdded' && ['error', 'warning'].includes(message.params.entry.level)) diagnostics.console.push(message.params.entry.text)
+      if (message.method === 'Network.loadingFailed' && !message.params.canceled) diagnostics.network.push(message.params)
       const command = pending.get(message.id)
       if (!command) return
       clearTimeout(command.timer)
@@ -104,6 +114,8 @@ export async function createBrowserTest(initializePage, { handleApi } = {}) {
     })
     await send('Page.enable')
     await send('Runtime.enable')
+    await send('Log.enable')
+    await send('Network.enable')
     await send('Page.addScriptToEvaluateOnNewDocument', { source: initializePage })
     const evaluate = async (expression) => {
       const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
@@ -118,7 +130,7 @@ export async function createBrowserTest(initializePage, { handleApi } = {}) {
       throw new Error(`Browser condition failed: ${expression}\n${await evaluate('document.body.innerText')}`)
     }
     return {
-      send, evaluate, waitFor, close,
+      send, evaluate, waitFor, close, diagnostics,
       open: (pathname) => send('Page.navigate', { url: `${origin}${pathname}` }),
     }
   } catch (error) {

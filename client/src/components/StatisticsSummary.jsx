@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { formatCount } from '../utils/statisticsDisplay.js'
 
 export function SummaryCard({ label, value, detail, to, accent = false }) {
   const content = <>
@@ -13,8 +14,8 @@ export function SummaryCard({ label, value, detail, to, accent = false }) {
 export function CompletionProgress({ data }) {
   return <section aria-labelledby="completion-heading" className="space-y-3 rounded-2xl border border-border bg-surface p-6">
     <h2 id="completion-heading" className="text-xl">Watch completion</h2>
-    <p>{data.completionPercentage.toFixed(1)}% complete &middot; {data.watchedMovies} of {data.totalMovies} movies watched</p>
-    <progress aria-label="Watch completion" max="100" value={data.completionPercentage} className="h-3 w-full accent-primary" />
+    <p>{data.completionPercentage.toFixed(1)}% complete &middot; {data.watchedMovies} of {formatCount(data.totalMovies)} watched</p>
+    <progress aria-label="Watch completion" max="100" value={data.completionPercentage} className="watch-progress" />
     <p className="text-sm text-text-secondary">{data.plannedMovies} planned &middot; {data.watchingMovies} currently watching</p>
   </section>
 }

@@ -3,6 +3,7 @@ import { Film } from 'lucide-react'
 import { getPosterSource } from '../utils/movieDisplay.js'
 
 function PosterImage({ source, title, loading }) {
+  // Failed hosts get a local fallback; no proxy or external movie API is needed.
   const [hasFailed, setHasFailed] = useState(false)
 
   return (
@@ -13,6 +14,7 @@ function PosterImage({ source, title, loading }) {
           alt={`Poster for ${title}`}
           loading={loading}
           decoding="async"
+          referrerPolicy="no-referrer"
           onError={() => setHasFailed(true)}
           className="absolute inset-0 size-full object-cover"
         />
@@ -22,7 +24,7 @@ function PosterImage({ source, title, loading }) {
           aria-label={`Poster unavailable for ${title}`}
           className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center text-text-secondary"
         >
-          <Film aria-hidden="true" className="size-12" strokeWidth={1.5} />
+          <Film aria-hidden="true" className="size-8 shrink-0" strokeWidth={1.5} />
           <span aria-hidden="true" className="text-sm">Poster unavailable</span>
         </div>
       )}

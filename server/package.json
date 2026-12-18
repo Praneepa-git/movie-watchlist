@@ -5,6 +5,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
+    "start:production": "node src/production.js",
     "dev": "node --watch src/server.js",
     "test": "node --test"
   },

@@ -34,6 +34,7 @@ export function calculateStatistics(movies, now = new Date()) {
     if (!movie || typeof movie !== 'object' || Array.isArray(movie)) continue;
     if (statuses.includes(movie.status)) statusCounts[movie.status] += 1;
     if (movie.isFavorite === true) favoriteMovies += 1;
+    // Personal ratings are independent of viewing status; unrated values never dilute the mean.
     if (typeof movie.rating === 'number' && Number.isFinite(movie.rating) && movie.rating >= 1 && movie.rating <= 10) {
       ratedMovies += 1;
       ratingTotal += movie.rating;
@@ -43,6 +44,7 @@ export function calculateStatistics(movies, now = new Date()) {
     genres.set(genre, (genres.get(genre) ?? 0) + 1);
 
     if (movie.status === 'WATCHED') {
+      // Planned runtimes and unknown durations do not represent time actually watched.
       if (typeof movie.duration === 'number' && Number.isFinite(movie.duration) && movie.duration > 0) {
         totalWatchedDuration += movie.duration;
       }
@@ -74,6 +76,7 @@ export function calculateStatistics(movies, now = new Date()) {
     watchlistCount: statusCounts.PLANNED + statusCounts.WATCHING,
     favoriteMovies,
     ratedMovies,
+    // Null communicates an absent average; returning zero would look like a saved rating.
     averageRating: ratedMovies ? ratingTotal / ratedMovies : null,
     completionPercentage: movies.length ? statusCounts.WATCHED / movies.length * 100 : 0,
     totalWatchedDuration,

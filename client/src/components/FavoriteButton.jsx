@@ -32,7 +32,7 @@ function FavoriteButton({ movie }) {
         aria-label={`${favorite ? 'Remove from favorites' : 'Add to favorites'}: ${movie.title}`}
         disabled={pendingIds.has(movie.id)}
         onClick={toggleFavorite}
-        className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold disabled:cursor-wait ${favorite ? 'text-rating' : 'text-text-secondary'} hover:bg-background`}
+        className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-border px-2.5 py-2 text-xs font-semibold disabled:cursor-wait sm:text-sm ${favorite ? 'text-rating' : 'text-text-secondary'} hover:bg-background`}
       >
         <Heart aria-hidden="true" className="size-4 shrink-0" fill={favorite ? 'currentColor' : 'none'} />
         {favorite ? 'Favorite' : 'Add to favorites'}

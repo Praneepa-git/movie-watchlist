@@ -22,12 +22,12 @@ function MovieCard({ movie, showHistory = false }) {
           <MoviePoster posterUrl={movie.posterUrl} title={movie.title} />
         </div>
 
-        <div className="flex flex-1 flex-col gap-4 p-5">
-          <h2 id={titleId} className="line-clamp-2 text-lg leading-snug group-hover:underline">
+        <div className="flex flex-1 flex-col gap-3 p-3 sm:p-4">
+          <h2 id={titleId} className="line-clamp-2 text-base leading-snug group-hover:underline sm:text-lg">
             {movie.title}
           </h2>
 
-          <div id={metadataId} className="flex flex-1 flex-col gap-4">
+          <div id={metadataId} className="flex flex-1 flex-col gap-3">
             <div className="space-y-1 text-sm text-text-secondary">
               <p><span className="sr-only">Release year: </span>{movie.releaseYear}</p>
               <p className="line-clamp-2 [overflow-wrap:anywhere]">
@@ -51,7 +51,7 @@ function MovieCard({ movie, showHistory = false }) {
           </div>
         </div>
       </Link>
-      <div className="border-t border-border p-4"><FavoriteButton movie={movie} /></div>
+      <div className="border-t border-border p-3"><FavoriteButton movie={movie} /></div>
     </article>
   )
 }

@@ -8,6 +8,7 @@ function ConfirmationDialog({ title, children, confirmLabel, onConfirm, onCancel
 
   useEffect(() => {
     const previousFocus = document.activeElement
+    // Native modal behavior traps keyboard focus; default to Cancel for a destructive action.
     const dialog = dialogRef.current
     dialog.showModal()
     cancelRef.current?.focus()
